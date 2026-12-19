@@ -9,8 +9,13 @@ PermissionX is an extension Android library that makes Android runtime permissio
 Edit your build.gradle file and add below dependency.
 
 ```groovy
+repositories {
+  google()
+  mavenCentral()
+}
+
 dependencies {
-    implementation 'com.permissionx.guolindev:permissionx:1.4.0'
+    implementation 'com.guolindev.permissionx:permissionx:1.8.1'
 }
 ```
 
@@ -47,7 +52,7 @@ PermissionX.init(activity)
     }
 ```
 
-Pass any instance of FragmentActivity into **init** method, and specify the permissions that you want to request in the **permissions** method, then call **request** method for actual request.
+Pass any instance of FragmentActivity or Fragment into **init** method, and specify the permissions that you want to request in the **permissions** method, then call **request** method for actual request.
 
 The request result will be callback in the request lambda. **allGranted** means if all permissions that you requested are granted by user, maybe true or false. **grantedList** holds all granted permissions and **deniedList** holds all denied permissions.
 
@@ -104,7 +109,7 @@ PermissionX.init(activity)
     }
 ```
 
-The parameters in **showRequestReasonDialog** method are similar with **showRequestReasonDialog** method. When user click positive button, PermissionX will forward to the settings page of your app and user can turn on the necessary permissions very quickly. When user switch back to app, PermissionX will request the necessary permissions again automatically.
+The parameters in **onForwardToSettings** method are similar with **showRequestReasonDialog** method. When user click positive button, PermissionX will forward to the settings page of your app and user can turn on the necessary permissions very quickly. When user switch back to app, PermissionX will request the necessary permissions again automatically.
 
 <img src="screenshots/3.gif" width="32%" />
 
@@ -131,22 +136,10 @@ The rationale dialog provided by PermissionsX support Android dark theme automat
 
 <img src="screenshots/5.gif" width="32%" />
 
-## Permission-Support
-
-If your app is still not ready for AndroidX, you need to use Permission-Support library instead. The API of Permission-Support library is completely same as PermissionX, except declare another dependency in your build.gradle file.
-
-```groovy
-dependencies {
-    implementation 'com.permissionx.guolindev:permission-support:1.4.0'
-}
-```
-
-This library won't be long term supported, and could be deprecated at any time. So try to switch to AndroidX as soon as you can.
-
 ## License
 
 ```
-Copyright (C)  guolin, PermissionX Open Source Project
+Copyright (C) guolin, PermissionX Open Source Project
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

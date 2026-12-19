@@ -1,6 +1,24 @@
+/*
+ * Copyright (C) guolin, PermissionX Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package com.permissionx.guolindev.dialog
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.PorterDuff
 import android.os.Build
@@ -65,6 +83,15 @@ class DefaultDialog(context: Context,
     }
 
     /**
+     * Check if the permission layout if empty.
+     * It is possible if all the permissions passed in are invalid permission such as a string named
+     * "hello world". We won't add these into permission layout.
+     */
+    internal fun isPermissionLayoutEmpty(): Boolean {
+        return binding.permissionsLayout.childCount == 0
+    }
+
+    /**
      * Setup text and text color on the dialog.
      */
     private fun setupText() {
@@ -94,25 +121,69 @@ class DefaultDialog(context: Context,
      * But we only need to add the permission group. So if there're two permissions belong to one group, only one item will be added to the dialog.
      */
     private fun buildPermissionsLayout() {
-        val groupSet = HashSet<String>()
+        val tempSet = HashSet<String>()
         val currentVersion = Build.VERSION.SDK_INT
         for (permission in permissions) {
-            val permissionGroup = when(currentVersion) {
-                Build.VERSION_CODES.Q -> {
-                    getPermissionMapOnQ()[permission]
+            val permissionGroup = when {
+                currentVersion < Build.VERSION_CODES.Q -> {
+                    try {
+                        val permissionInfo = context.packageManager.getPermissionInfo(permission, 0)
+                        permissionInfo.group
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        e.printStackTrace()
+                        null
+                    }
                 }
-                Build.VERSION_CODES.R -> {
-                    getPermissionMapOnR()[permission]
-                }
+                currentVersion == Build.VERSION_CODES.Q -> permissionMapOnQ[permission]
+                currentVersion == Build.VERSION_CODES.R -> permissionMapOnR[permission]
+                currentVersion == Build.VERSION_CODES.S -> permissionMapOnS[permission]
+                currentVersion == Build.VERSION_CODES.TIRAMISU -> permissionMapOnT[permission]
                 else -> {
-                    val permissionInfo = context.packageManager.getPermissionInfo(permission, 0)
-                    permissionInfo.group
+                    // If currentVersion is newer than the latest version we support, we just use
+                    // the latest version for temp. Will upgrade in the next release.
+                    permissionMapOnT[permission]
                 }
             }
-            if (permissionGroup != null && !groupSet.contains(permissionGroup)) {
+            if ((permission in allSpecialPermissions && !tempSet.contains(permission))
+                || (permissionGroup != null && !tempSet.contains(permissionGroup))) {
                 val itemBinding = PermissionxPermissionItemBinding.inflate(layoutInflater, binding.permissionsLayout, false)
-                itemBinding.permissionText.text = context.getString(context.packageManager.getPermissionGroupInfo(permissionGroup, 0).labelRes)
-                itemBinding.permissionIcon.setImageResource(context.packageManager.getPermissionGroupInfo(permissionGroup, 0).icon)
+                when {
+                    permission == Manifest.permission.ACCESS_BACKGROUND_LOCATION -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_access_background_location)
+                        itemBinding.permissionIcon.setImageResource(context.packageManager.getPermissionGroupInfo(permissionGroup!!, 0).icon)
+                    }
+                    permission == Manifest.permission.SYSTEM_ALERT_WINDOW -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_system_alert_window)
+                        itemBinding.permissionIcon.setImageResource(R.drawable.permissionx_ic_alert)
+                    }
+                    permission == Manifest.permission.WRITE_SETTINGS -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_write_settings)
+                        itemBinding.permissionIcon.setImageResource(R.drawable.permissionx_ic_setting)
+                    }
+                    permission == Manifest.permission.MANAGE_EXTERNAL_STORAGE -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_manage_external_storage)
+                        itemBinding.permissionIcon.setImageResource(context.packageManager.getPermissionGroupInfo(permissionGroup!!, 0).icon)
+                    }
+                    permission == Manifest.permission.REQUEST_INSTALL_PACKAGES -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_request_install_packages)
+                        itemBinding.permissionIcon.setImageResource(R.drawable.permissionx_ic_install)
+                    }
+                    permission == Manifest.permission.POST_NOTIFICATIONS
+                            && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> {
+                        // When OS version is lower than Android 13, there isn't a notification icon or labelRes for us to get.
+                        // So we need to handle it as special permission's way.
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_post_notification)
+                        itemBinding.permissionIcon.setImageResource(R.drawable.permissionx_ic_notification)
+                    }
+                    permission == Manifest.permission.BODY_SENSORS_BACKGROUND -> {
+                        itemBinding.permissionText.text = context.getString(R.string.permissionx_body_sensor_background)
+                        itemBinding.permissionIcon.setImageResource(context.packageManager.getPermissionGroupInfo(permissionGroup!!, 0).icon)
+                    }
+                    else -> {
+                        itemBinding.permissionText.text = context.getString(context.packageManager.getPermissionGroupInfo(permissionGroup!!, 0).labelRes)
+                        itemBinding.permissionIcon.setImageResource(context.packageManager.getPermissionGroupInfo(permissionGroup, 0).icon)
+                    }
+                }
                 if (isDarkTheme()) {
                     if (darkColor != -1) {
                         itemBinding.permissionIcon.setColorFilter(darkColor, PorterDuff.Mode.SRC_ATOP)
@@ -123,7 +194,7 @@ class DefaultDialog(context: Context,
                     }
                 }
                 binding.permissionsLayout.addView(itemBinding.root)
-                groupSet.add(permissionGroup)
+                tempSet.add(permissionGroup ?: permission)
             }
         }
     }
